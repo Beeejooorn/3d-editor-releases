@@ -1,4 +1,4 @@
-# 3D Editor on your Mac
+# Wedgebox on your Mac
 
 Works on every Mac with macOS 13 (Ventura) or newer, with an Apple chip (M1 and later) or an Intel chip.
 
@@ -11,7 +11,7 @@ Works on every Mac with macOS 13 (Ventura) or newer, with an Apple chip (M1 and 
 ```
  Assets
  ┌───────────────────────────────┐
- │ 3D-Editor-0.8.1.dmg      ◀── click this one
+ │ Wedgebox-0.14.0.dmg      ◀── click this one
  │ Source code (zip)             │   (not these)
  │ Source code (tar.gz)          │
  └───────────────────────────────┘
@@ -21,7 +21,7 @@ Works on every Mac with macOS 13 (Ventura) or newer, with an Apple chip (M1 and 
 
 ```
  ┌───────────────────────────────┐
- │    [3D Editor]  ───▶  [Applications]
+ │    [Wedgebox]   ───▶  [Applications]
  └───────────────────────────────┘
 ```
 
@@ -29,7 +29,7 @@ Works on every Mac with macOS 13 (Ventura) or newer, with an Apple chip (M1 and 
 
 ```
  ┌───────────────────────────────┐
- │   "3D Editor" Not Opened      │
+ │   "Wedgebox" Not Opened       │
  │  [ Done ]   [ Move to Trash ] │
  └───────────────────────────────┘
 ```
@@ -37,12 +37,12 @@ Works on every Mac with macOS 13 (Ventura) or newer, with an Apple chip (M1 and 
 This happens because the app is a test version that is not registered with Apple.
 
 **4. Allow it.** Open **System Settings**, then **Privacy & Security**, and scroll down to **Security**.
-Click **Open Anyway** next to the line about 3D Editor. Enter your Mac password, then click **Open Anyway** again.
+Click **Open Anyway** next to the line about Wedgebox. Enter your Mac password, then click **Open Anyway** again.
 
 ```
  System Settings › Privacy & Security
  ┌──────────────────────────────────────────┐
- │ "3D Editor" was blocked to protect       │
+ │ "Wedgebox" was blocked to protect        │
  │ your Mac.                [ Open Anyway ] │
  └──────────────────────────────────────────┘
 ```
@@ -67,11 +67,16 @@ When you start the app and there is a new version, it tells you:
 
 Your projects and settings stay. You don't need to delete the old version first.
 
+## Coming from "3D Editor"
+
+Wedgebox is the new name of 3D Editor. The first time, your Mac keeps both apps, because the name is different.
+Open Wedgebox and check that your settings and presets are there (they are shared). Then move the old **3D Editor** from Applications to the Trash.
+
 ## If something goes wrong
 
 | What you see | What to do |
 |---|---|
 | No **Open Anyway** button | Try to open the app once more, then look again. The button goes away after about an hour. |
-| "3D Editor is damaged" | Delete the app, download it again. If it comes back, send a screenshot. |
+| "Wedgebox is damaged" | Delete the app, download it again. If it comes back, send a screenshot. |
 | No message about a new version | It only looks when the app starts, and needs internet. You can always open the download page yourself. |
-| Anything else | Send a screenshot and the version number (menu **3D Editor › About 3D Editor**). |
+| Anything else | Send a screenshot and the version number (menu **Wedgebox › About Wedgebox**). |
