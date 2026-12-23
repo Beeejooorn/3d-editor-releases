@@ -1,6 +1,7 @@
 # Wedgebox on your Mac
 
 Works on every Mac with macOS 13 (Ventura) or newer, with an Apple chip (M1 and later) or an Intel chip.
+Two tools, Auto and Selective background removal, need an Apple chip and macOS 14 (Sonoma) or newer.
 
 **Download page:** https://github.com/Beeejooorn/3d-editor-releases/releases/latest
 
