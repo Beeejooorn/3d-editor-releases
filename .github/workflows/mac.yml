@@ -59,7 +59,53 @@ jobs:
           98311f41182f40c57cac2522180fff34b53931ce981412ddd8643ec27fb830e3  sam_vision_encoder.onnx
           SUMS
       - run: npx electron-builder --mac --publish never
-      - name: Check the app inside the .dmg
+      - name: Check the app
+        run: |
+          mkdir -p /tmp/apps
+          cp -R release/mac-universal/Opris.app /tmp/apps/
+          APP="/tmp/apps/Opris.app"
+          codesign --verify --deep --strict "$APP"
+          codesign -dv "$APP" 2>&1 | grep -E 'Signature|Identifier'
+          for F in "$APP/Contents/MacOS/Opris" "$APP/Contents/Resources/ffmpeg/ffmpeg" "$APP/Contents/Resources/ffmpeg/ffprobe"; do lipo "$F" -verify_arch arm64 x86_64; done
+          plutil -extract CFBundleIdentifier raw "$APP/Contents/Info.plist" | grep -x com.placeholder.editor3d
+          ls "$APP/Contents/Resources/models/cutout/hair.onnx" "$APP/Contents/Resources/models/points/point_look.onnx" release/Opris-*.dmg
+          plutil -extract LSMinimumSystemVersion raw "$APP/Contents/Info.plist"
+      - name: Hand it to the Macs that try it
+        run: |
+          mv release/Opris-*.dmg ../trial.dmg
+          gh release upload parts ../trial.dmg --clobber
+
+  # Side by side on four Macs. When one fails, only that one has to run again.
+  try:
+    needs: build
+    runs-on: macos-15
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [app, cut, more, tracking]
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ inputs.version }}
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Get the app
+        working-directory: .
+        run: |
+          gh release download parts -p app.tar.gz -O - | tar xz
+          mkdir -p app/release && gh release download parts -p trial.dmg -D app/release
+          # The tracking test looks here to see if the AI has to be used.
+          mkdir -p 3d-app-models/points && touch 3d-app-models/points/point_look.onnx
+      - run: npm ci
+      - name: Take the app out of the .dmg
         run: |
           ls -la release/*.dmg
           hdiutil attach -nobrowse -mountpoint /tmp/dmg release/*.dmg
@@ -69,26 +115,35 @@ jobs:
           for i in 1 2 3 4 5; do hdiutil detach /tmp/dmg && break; sleep 3; done || true
           APP="/tmp/apps/Opris.app"
           codesign --verify --deep --strict "$APP"
-          codesign -dv "$APP" 2>&1 | grep -E 'Signature|Identifier'
-          for F in "$APP/Contents/MacOS/Opris" "$APP/Contents/Resources/ffmpeg/ffmpeg" "$APP/Contents/Resources/ffmpeg/ffprobe"; do lipo "$F" -verify_arch arm64 x86_64; done
-          plutil -extract CFBundleIdentifier raw "$APP/Contents/Info.plist" | grep -x com.placeholder.editor3d
-          ls "$APP/Contents/Resources/models/cutout/hair.onnx" "$APP/Contents/Resources/models/points/point_look.onnx" release/Opris-*.dmg
-          plutil -extract LSMinimumSystemVersion raw "$APP/Contents/Info.plist"
-          node scripts/mac-smoke.mjs "$APP/Contents/MacOS/Opris" smoke
+      - name: Try it
+        if: matrix.part != 'tracking'
+        run: node scripts/mac-smoke.mjs /tmp/apps/Opris.app/Contents/MacOS/Opris smoke ${{ matrix.part }}
       - name: Tracking in the whole app
-        if: ${{ !cancelled() }}
+        if: matrix.part == 'tracking'
         run: npx playwright test e2e --workers=1 --trace off --reporter=list
         env:
+          CI: '1'
           POINT_SLOW: '1'
           E2E_APP: /tmp/apps/Opris.app/Contents/MacOS/Opris
           E2E_SIZE: 1440x800
       - name: Keep the pictures of the tests (only the owner sees them)
         if: ${{ !cancelled() }}
         run: |
-          tar czf ../smoke.tar.gz --exclude '*.mov' --exclude '*.mp4' --exclude '*.webm' smoke
-          gh release upload parts ../smoke.tar.gz --clobber
+          mkdir -p smoke
+          tar czf ../smoke-${{ matrix.part }}.tar.gz --exclude '*.mov' --exclude '*.mp4' --exclude '*.webm' smoke
+          gh release upload parts ../smoke-${{ matrix.part }}.tar.gz --clobber
+
+  draft:
+    needs: try
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ inputs.version }}
+    steps:
       - name: Keep the app as a draft (the laptop publishes it)
         run: |
+          gh release download parts -p trial.dmg -O "Opris-$VERSION.dmg"
           # A draft of an earlier try goes; a version that people already have never does.
           if [ "$(gh release view "v$VERSION" --json isDraft -q .isDraft 2>/dev/null)" = true ]; then gh release delete "v$VERSION" --yes; fi
-          gh release create "v$VERSION" release/*.dmg --draft --title "Opris $VERSION" --notes "Being tested."
+          gh release create "v$VERSION" "Opris-$VERSION.dmg" --draft --title "Opris $VERSION" --notes "Being tested."
