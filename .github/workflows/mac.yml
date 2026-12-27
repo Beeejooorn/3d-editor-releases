@@ -1,0 +1,94 @@
+# Makes the Mac app from its finished parts, tries it, and keeps it as a draft. Started by scripts/release.mjs on the laptop.
+name: Mac app
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        type: string
+        required: true
+permissions:
+  contents: write
+concurrency: mac-app
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ inputs.version }}
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Get the parts
+        working-directory: .
+        run: |
+          gh release download parts -p app.tar.gz -O - | tar xz
+          mkdir -p app/build/mac-ffmpeg 3d-app-models
+          gh release download parts -p ffmpeg-mac-universal.tar.gz -O - | tar xz -C app/build/mac-ffmpeg
+          test "$(node -p 'require("./app/package.json").version')" = "$VERSION"
+      - run: npm ci
+      - name: Get the AI and speech files
+        run: |
+          curl -fsSL --retry 4 -o ../3d-app-models/ggml-base.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin
+          echo "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe  ../3d-app-models/ggml-base.bin" | shasum -a 256 -c
+          mkdir -p ../3d-app-models/cutout ../3d-app-models/points
+          gh release download parts -p hair.onnx -D ../3d-app-models/cutout
+          gh release download parts -p 'point_*.onnx' -p LICENSE.txt -D ../3d-app-models/points
+          (cd ../3d-app-models/points && shasum -a 256 -c) <<'SUMS'
+          3acd6397588fabd62eaec0e6fc1adfd961348b221563a587806fcafd59c2079b  LICENSE.txt
+          9d33b531dafcb57c8176e9e509898860f7961338a74947dc840f3e3eb9c4387b  point_first.onnx
+          65e5d7fa18dcaa36f81413015036e06a04816b1f5a53cf1c5607ecd775af2441  point_look.onnx
+          e1d284bd8cc792e5ef97383d15c4239cd8052b7f1c4421fcb0f348f89fe767e6  point_mix.onnx
+          SUMS
+          cd ../3d-app-models/cutout
+          curl -fsSL --retry 4 -o auto.onnx https://huggingface.co/jiabins0303/birefnet-lite-1024-webgpu/resolve/1ad01cef0f4101a285c5a3e0bd7f15597d93403f/onnx/model_fp16.onnx
+          for F in vision_encoder mask_decoder memory_attention memory_encoder; do curl -fsSL --retry 4 -o sam_$F.onnx https://huggingface.co/jax-image-tools/sam21-tiny-video-onnx/resolve/3cb090d9d0b4c897281fdcac7765c0f3a888c49f/$F.onnx; done
+          shasum -a 256 -c <<'SUMS'
+          4059896039dfccb0f15b9080ff06d11d90e499449bb045e797055eb8901cf5f4  auto.onnx
+          cef8d9fe5a6237457797e14fbd2370c0e9bcb172dde2772d7d9f56477d37f325  hair.onnx
+          6e75023b52586314ab1dcf5a49fb9731a983ffe2b7b2a419bd42cd2b2e77effa  sam_mask_decoder.onnx
+          afd5045a8fe48628d4da49a82b77351a43f7554f1f101a5052ab74aae69e3737  sam_memory_attention.onnx
+          3a97e8ba25180b39e938ab52a0c4d085007b25f3e919f5672d4ecbcdd2ab9ee3  sam_memory_encoder.onnx
+          98311f41182f40c57cac2522180fff34b53931ce981412ddd8643ec27fb830e3  sam_vision_encoder.onnx
+          SUMS
+      - run: npx electron-builder --mac --publish never
+      - name: Check the app inside the .dmg
+        run: |
+          ls -la release/*.dmg
+          hdiutil attach -nobrowse -mountpoint /tmp/dmg release/*.dmg
+          ls -la /tmp/dmg
+          mkdir -p /tmp/apps && cp -R "/tmp/dmg/Opris.app" /tmp/apps/
+          # The Mac sometimes still looks at the disk for a moment.
+          for i in 1 2 3 4 5; do hdiutil detach /tmp/dmg && break; sleep 3; done || true
+          APP="/tmp/apps/Opris.app"
+          codesign --verify --deep --strict "$APP"
+          codesign -dv "$APP" 2>&1 | grep -E 'Signature|Identifier'
+          for F in "$APP/Contents/MacOS/Opris" "$APP/Contents/Resources/ffmpeg/ffmpeg" "$APP/Contents/Resources/ffmpeg/ffprobe"; do lipo "$F" -verify_arch arm64 x86_64; done
+          plutil -extract CFBundleIdentifier raw "$APP/Contents/Info.plist" | grep -x com.placeholder.editor3d
+          ls "$APP/Contents/Resources/models/cutout/hair.onnx" "$APP/Contents/Resources/models/points/point_look.onnx" release/Opris-*.dmg
+          plutil -extract LSMinimumSystemVersion raw "$APP/Contents/Info.plist"
+          node scripts/mac-smoke.mjs "$APP/Contents/MacOS/Opris" smoke
+      - name: Tracking in the whole app
+        if: ${{ !cancelled() }}
+        run: npx playwright test e2e --workers=1 --trace off --reporter=list
+        env:
+          POINT_SLOW: '1'
+          E2E_APP: /tmp/apps/Opris.app/Contents/MacOS/Opris
+          E2E_SIZE: 1440x800
+      - name: Keep the pictures of the tests (only the owner sees them)
+        if: ${{ !cancelled() }}
+        run: |
+          tar czf ../smoke.tar.gz --exclude '*.mov' --exclude '*.mp4' --exclude '*.webm' smoke
+          gh release upload parts ../smoke.tar.gz --clobber
+      - name: Keep the app as a draft (the laptop publishes it)
+        run: |
+          # A draft of an earlier try goes; a version that people already have never does.
+          if [ "$(gh release view "v$VERSION" --json isDraft -q .isDraft 2>/dev/null)" = true ]; then gh release delete "v$VERSION" --yes; fi
+          gh release create "v$VERSION" release/*.dmg --draft --title "Opris $VERSION" --notes "Being tested."
