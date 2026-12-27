@@ -39,7 +39,7 @@ jobs:
           curl -fsSL --retry 4 -o ../3d-app-models/ggml-base.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin
           echo "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe  ../3d-app-models/ggml-base.bin" | shasum -a 256 -c
           mkdir -p ../3d-app-models/cutout ../3d-app-models/points
-          gh release download parts -p hair.onnx -D ../3d-app-models/cutout
+          gh release download parts -p auto.onnx -p hair.onnx -p 'sam_*.onnx' -D ../3d-app-models/cutout
           gh release download parts -p 'point_*.onnx' -p LICENSE.txt -D ../3d-app-models/points
           (cd ../3d-app-models/points && shasum -a 256 -c) <<'SUMS'
           3acd6397588fabd62eaec0e6fc1adfd961348b221563a587806fcafd59c2079b  LICENSE.txt
@@ -48,15 +48,13 @@ jobs:
           e1d284bd8cc792e5ef97383d15c4239cd8052b7f1c4421fcb0f348f89fe767e6  point_mix.onnx
           SUMS
           cd ../3d-app-models/cutout
-          curl -fsSL --retry 4 -o auto.onnx https://huggingface.co/jiabins0303/birefnet-lite-1024-webgpu/resolve/1ad01cef0f4101a285c5a3e0bd7f15597d93403f/onnx/model_fp16.onnx
-          for F in vision_encoder mask_decoder memory_attention memory_encoder; do curl -fsSL --retry 4 -o sam_$F.onnx https://huggingface.co/jax-image-tools/sam21-tiny-video-onnx/resolve/3cb090d9d0b4c897281fdcac7765c0f3a888c49f/$F.onnx; done
           shasum -a 256 -c <<'SUMS'
-          4059896039dfccb0f15b9080ff06d11d90e499449bb045e797055eb8901cf5f4  auto.onnx
-          cef8d9fe5a6237457797e14fbd2370c0e9bcb172dde2772d7d9f56477d37f325  hair.onnx
+          f8255300db1a892c881b758c3d958c8fd01072b4b7385de654f7d4979807a73a  auto.onnx
+          8e8cb6f64aa7fc189735136b612eaeee30b1dd583e3405f6362fd0a8e0d1594b  hair.onnx
           6e75023b52586314ab1dcf5a49fb9731a983ffe2b7b2a419bd42cd2b2e77effa  sam_mask_decoder.onnx
-          afd5045a8fe48628d4da49a82b77351a43f7554f1f101a5052ab74aae69e3737  sam_memory_attention.onnx
+          cb8a0230041da894b1b8579f3f3d84b330e8dc46e7b28e1d88ab89085772c3eb  sam_memory_attention.onnx
           3a97e8ba25180b39e938ab52a0c4d085007b25f3e919f5672d4ecbcdd2ab9ee3  sam_memory_encoder.onnx
-          98311f41182f40c57cac2522180fff34b53931ce981412ddd8643ec27fb830e3  sam_vision_encoder.onnx
+          aa6358f9cbe40d8119f8a7e12ba2ba8f6d3c64c050f2943644adb46b406e4fb0  sam_vision_encoder.onnx
           SUMS
       - run: npx electron-builder --mac --publish never
       - name: Check the app
