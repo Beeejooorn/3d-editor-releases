@@ -54,9 +54,10 @@ quiet "whisper configure" cmake -S src/whisper.cpp-$WHISPER -B whisper -DCMAKE_B
   -DWHISPER_BUILD_EXAMPLES=OFF -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_SERVER=OFF
 quiet whisper cmake --build whisper --target install -j "$JOBS"
 for F in "$P"/lib/ggml*.a "$P"/lib/whisper*.a; do [ -e "$F" ] && mv "$F" "$P/lib/lib$(basename "$F")"; done
-LIBS=$(cd "$P/lib" && ls libwhisper.a libggml.a libggml-*.a | sed 's/^lib/-l/; s/\.a$//' | sort -r | tr '\n' ' ')
+# In this order: each one needs the ones behind it, and pkg-config throws away doubles.
+LIBS='-lwhisper -lggml -lggml-cpu -lggml-base'
 # The file that comes with whisper leaves out the static parts.
-printf 'Name: whisper\nDescription: whisper.cpp\nVersion: %s\nLibs: -L%s/lib %s %s -lstdc++ -ladvapi32\nCflags: -I%s/include\n' "$WHISPER" "$P" "$LIBS" "$LIBS" "$P" > "$P/lib/pkgconfig/whisper.pc"
+printf 'Name: whisper\nDescription: whisper.cpp\nVersion: %s\nLibs: -L%s/lib %s -lstdc++ -ladvapi32\nCflags: -I%s/include\n' "$WHISPER" "$P" "$LIBS" "$P" > "$P/lib/pkgconfig/whisper.pc"
 
 mkdir "$ROOT/ffmpeg" && cd "$ROOT/ffmpeg"
 export PKG_CONFIG_LIBDIR="$P/lib/pkgconfig"
