@@ -1,0 +1,37 @@
+# Builds the FFmpeg for the Windows app, from the makers' own source code. Only needed again when FFmpeg should change.
+name: Windows FFmpeg
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo apt-get update -qq && sudo apt-get install -yqq gcc-mingw-w64-x86-64-posix g++-mingw-w64-x86-64-posix mingw-w64 nasm yasm cmake pkg-config
+      - run: bash scripts/build-ffmpeg-win.sh
+      - uses: actions/upload-artifact@v5
+        with:
+          name: ffmpeg-win
+          path: ffmpeg-win.tar.gz
+          retention-days: 7
+  try:
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: ffmpeg-win
+      - run: |
+          tar xzf ffmpeg-win.tar.gz
+          ./ffmpeg.exe -hide_banner -L | grep -i 'lesser general public'
+          if ./ffmpeg.exe -hide_banner -version | grep -E 'enable-(gpl|nonfree|version3)'; then echo 'GPL part found'; exit 1; fi
+          ./ffmpeg.exe -hide_banner -encoders > enc.txt; ./ffmpeg.exe -hide_banner -filters > fil.txt
+          for E in h264_mf libkvazaar prores_ks libvpx-vp9 libopus libmp3lame aac pcm_s16le png; do grep -q " $E " enc.txt || { echo "missing $E"; exit 1; }; done
+          for F in whisper silencedetect ametadata reverse areverse atempo amix loudnorm; do grep -q " $F " fil.txt || { echo "missing filter $F"; exit 1; }; done
