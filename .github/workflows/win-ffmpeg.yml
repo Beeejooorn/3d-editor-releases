@@ -35,3 +35,7 @@ jobs:
           ./ffmpeg.exe -hide_banner -encoders > enc.txt; ./ffmpeg.exe -hide_banner -filters > fil.txt
           for E in h264_mf libkvazaar prores_ks libvpx-vp9 libopus libmp3lame aac pcm_s16le png; do grep -q " $E " enc.txt || { echo "missing $E"; exit 1; }; done
           for F in whisper silencedetect ametadata reverse areverse atempo amix loudnorm; do grep -q " $F " fil.txt || { echo "missing filter $F"; exit 1; }; done
+          # Speech has to be quick: the model of the app on 20 seconds of sound (the words don't matter).
+          curl -fsSL --retry 4 -o m.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin
+          ./ffmpeg.exe -v error -f lavfi -i "sine=f=300:d=20" -ar 16000 -ac 1 s.wav
+          time ./ffmpeg.exe -v error -benchmark -i s.wav -af "whisper=model=m.bin:language=en:queue=10:format=srt:destination=o.srt" -f null -
