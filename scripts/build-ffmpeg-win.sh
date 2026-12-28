@@ -46,16 +46,17 @@ quiet kvazaar make -j"$JOBS" install
 
 cd "$ROOT"
 # Windows 7 as the oldest: the headers here miss a small thing (power throttling) that newer ones ask for.
+# OpenMP: without it the threads wait for each other in a busy loop, and captions take eight times as long.
 # Processors since 2013 (AVX2), like the AI in the app needs too.
 quiet "whisper configure" cmake -S src/whisper.cpp-$WHISPER -B whisper -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$P" -DCMAKE_INSTALL_LIBDIR=lib \
   -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_PROCESSOR=x86_64 -DCMAKE_C_COMPILER=$CC -DCMAKE_CXX_COMPILER=$CXX -DBUILD_SHARED_LIBS=OFF \
   -DCMAKE_C_FLAGS=-D_WIN32_WINNT=0x0601 -DCMAKE_CXX_FLAGS=-D_WIN32_WINNT=0x0601 -DGGML_WIN_VER=0x601 \
-  -DGGML_NATIVE=OFF -DGGML_SSE42=ON -DGGML_AVX=ON -DGGML_F16C=ON -DGGML_AVX2=ON -DGGML_BMI2=ON -DGGML_FMA=ON -DGGML_OPENMP=OFF \
+  -DGGML_NATIVE=OFF -DGGML_SSE42=ON -DGGML_AVX=ON -DGGML_F16C=ON -DGGML_AVX2=ON -DGGML_BMI2=ON -DGGML_FMA=ON -DGGML_OPENMP=ON -DGGML_LLAMAFILE=ON \
   -DWHISPER_BUILD_EXAMPLES=OFF -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_SERVER=OFF
 quiet whisper cmake --build whisper --target install -j "$JOBS"
 for F in "$P"/lib/ggml*.a "$P"/lib/whisper*.a; do [ -e "$F" ] && mv "$F" "$P/lib/lib$(basename "$F")"; done
 # In this order: each one needs the ones behind it, and pkg-config throws away doubles.
-LIBS='-lwhisper -lggml -lggml-cpu -lggml-base'
+LIBS='-lwhisper -lggml -lggml-cpu -lggml-base -lgomp'
 # The file that comes with whisper leaves out the static parts.
 printf 'Name: whisper\nDescription: whisper.cpp\nVersion: %s\nLibs: -L%s/lib %s -lstdc++ -ladvapi32\nCflags: -I%s/include\n' "$WHISPER" "$P" "$LIBS" "$P" > "$P/lib/pkgconfig/whisper.pc"
 
