@@ -141,7 +141,7 @@ jobs:
     steps:
       - name: Keep the app as a draft (the laptop publishes it)
         run: |
-          gh release download parts -p trial.dmg -O "Opris-$VERSION.dmg"
+          gh release download parts -p trial.dmg -O "Opris-$VERSION-Mac.dmg"
           # A draft of an earlier try goes; a version that people already have never does.
           if [ "$(gh release view "v$VERSION" --json isDraft -q .isDraft 2>/dev/null)" = true ]; then gh release delete "v$VERSION" --yes; fi
-          gh release create "v$VERSION" "Opris-$VERSION.dmg" --draft --title "Opris $VERSION" --notes "Being tested."
+          gh release create "v$VERSION" "Opris-$VERSION-Mac.dmg" --draft --title "Opris $VERSION" --notes "Being tested."
